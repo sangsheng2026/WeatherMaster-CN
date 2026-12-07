@@ -41,14 +41,15 @@ class SearchScreenViewModel @Inject constructor(
 
 
     fun search(query: String) {
-        if (query.isEmpty() || loading) return
+        val trimmed = query.trim()
+        if (trimmed.isEmpty() || loading) return
 
-        val currentRepo = repo.getRepository(_uiState.value.source)
+        val selectedSource = _uiState.value.source
 
         viewModelScope.launch {
             loading = true
             val data = try {
-                currentRepo.search(query)
+                resolveSearch(trimmed, selectedSource)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 val appExpectation = e.toAppException()
@@ -64,6 +65,33 @@ class SearchScreenViewModel @Inject constructor(
 
             results = data
         }
+    }
+
+    /**
+     * Chinese input is routed to the Chinese city index first: it is the only
+     * one that understands Chinese place names and it answers with Chinese
+     * names as well. Anything it cannot find (or a non-CJK query) falls back to
+     * the source the user picked.
+     */
+    private suspend fun resolveSearch(
+        query: String,
+        selectedSource: SearchSource
+    ): List<Location> {
+        if (selectedSource == SearchSource.CHINA) {
+            return repo.getRepository(SearchSource.CHINA).search(query)
+        }
+
+        // The Chinese index understands both Chinese names and their pinyin
+        // ("太原" / "taiyuan") and answers with Chinese names, so it is tried
+        // first for every query. Anything it misses falls through to the source
+        // the user picked, which keeps foreign cities working.
+        val chinaResults = runCatching {
+            repo.getRepository(SearchSource.CHINA).search(query)
+        }.getOrDefault(emptyList())
+
+        if (chinaResults.isNotEmpty()) return chinaResults
+
+        return repo.getRepository(selectedSource).search(query)
     }
 
 

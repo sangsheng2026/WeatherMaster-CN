@@ -93,13 +93,20 @@ class ChinaRepository @Inject constructor(
                 val locationKey = response[0].locationKey ?: response[0].key
                 ?: throw AppException.EmptyResponseBody()
 
+                // The same endpoint serves the whole world: "weathercn:*" keys are
+                // the China dataset, "accu:*" keys are AccuWeather. The global flag
+                // must only be set for the latter - it switches the China dataset
+                // from station pressure to sea-level pressure.
+                val isGlobal = !locationKey.startsWith("weathercn:")
+
                 val forecastResponse = safeApiCall {
                     api.getForecast(
                         location.latitude,
                         location.longitude,
                         appKey = appKey,
                         sign = sign,
-                        locationKey = locationKey
+                        locationKey = locationKey,
+                        isGlobal = isGlobal
                     )
                 }.getOrThrow()
 

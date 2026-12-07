@@ -1,7 +1,7 @@
 package com.pranshulgg.weather_master_app.widgets.froggy
 
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import com.pranshulgg.weather_master_app.widgets.BaseWidgetReceiver
 
-class FroggyWidgetReceiver : GlanceAppWidgetReceiver() {
+class FroggyWidgetReceiver : BaseWidgetReceiver() {
     override val glanceAppWidget = FroggyWidget()
 }

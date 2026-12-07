@@ -20,7 +20,9 @@ interface NominatimApi {
         @Query("lat") latitude: Double,
         @Query("lon") longitude: Double,
         @Query("layer") layer: String = "address",
-        @Query("accept-language") lang: String = "en"
+        // Chinese first: with the previous hard-coded "en" the reverse lookup
+        // overwrote the offline Chinese place name with e.g. "Taiyuan".
+        @Query("accept-language") lang: String = "zh-CN,zh;q=0.9,en;q=0.5"
     ): Response<NominatimAddressJson>
 
     companion object {

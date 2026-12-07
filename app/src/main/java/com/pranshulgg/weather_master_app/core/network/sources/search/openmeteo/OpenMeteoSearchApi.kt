@@ -15,7 +15,14 @@ interface OpenMeteoSearchApi {
     @GET("search")
     suspend fun search(
         @Query("name") query: String,
-        @Query("append_to_response") append: String = "count=10&language=en&format=json"
+        @Query("count") count: Int = 10,
+        /**
+         * The geocoding index is language-partitioned: a Chinese query only
+         * matches when "zh" is requested (with "en" it returns nothing at all).
+         * Callers pass the language explicitly so they can fall back.
+         */
+        @Query("language") language: String = "zh",
+        @Query("format") format: String = "json"
     ): Response<OpenMeteoSearchJson>
 
     companion object {

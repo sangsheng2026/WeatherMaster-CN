@@ -95,6 +95,17 @@ interface WeatherContextDao {
     @Query("UPDATE weather_locations SET customName = :name WHERE id = :id")
     suspend fun updateLocationCustomName(id: String, name: String?)
 
+    @Query("UPDATE weather_locations SET name = :name WHERE id = :id")
+    suspend fun updateLocationName(id: String, name: String)
+
+    @Query("UPDATE weather_locations SET name = :name, country = :country, state = :state WHERE id = :id")
+    suspend fun updateLocationLocalization(
+        id: String,
+        name: String,
+        country: String,
+        state: String?
+    )
+
     @Query("UPDATE weather_locations SET openMeteoModel = :model WHERE id = :id")
     suspend fun updateOpenMeteoModelForLocation(id: String, model: OpenMeteoModel)
 

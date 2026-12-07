@@ -2,12 +2,14 @@ package com.pranshulgg.weather_master_app.core.di.search
 
 import com.pranshulgg.weather_master_app.core.network.sources.search.accu.AccuSearchApi
 import com.pranshulgg.weather_master_app.core.network.sources.search.accu.AccuSearchRepository
+import com.pranshulgg.weather_master_app.core.network.sources.search.china.ChinaSearchRepository
 import com.pranshulgg.weather_master_app.core.network.sources.search.geonames.GeoNamesSearchApi
 import com.pranshulgg.weather_master_app.core.network.sources.search.geonames.GeoNamesSearchRepository
 import com.pranshulgg.weather_master_app.core.network.sources.search.geonames.GeoNamesTimezoneRepository
 import com.pranshulgg.weather_master_app.core.network.sources.search.geonames.timezone.GeoNamesTimezoneApi
 import com.pranshulgg.weather_master_app.core.network.sources.search.openmeteo.OpenMeteoSearchApi
 import com.pranshulgg.weather_master_app.core.network.sources.search.openmeteo.OpenMeteoSearchRepository
+import com.pranshulgg.weather_master_app.core.network.sources.weather.china.ChinaApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -39,5 +41,11 @@ object SearchRepositoryModule {
     fun provideAccuSearchRepository(
         api: AccuSearchApi
     ): AccuSearchRepository = AccuSearchRepository(api)
+
+    @Provides
+    @Singleton
+    fun provideChinaSearchRepository(
+        chinaApi: ChinaApi
+    ): ChinaSearchRepository = ChinaSearchRepository(chinaApi)
 
 }

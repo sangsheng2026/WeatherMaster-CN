@@ -1,8 +1,8 @@
 package com.pranshulgg.weather_master_app.widgets.weather4
 
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import com.pranshulgg.weather_master_app.widgets.BaseWidgetReceiver
 
 
-class Weather4WidgerReceiver : GlanceAppWidgetReceiver() {
+class Weather4WidgerReceiver : BaseWidgetReceiver() {
     override val glanceAppWidget = Weather4Widget()
 }

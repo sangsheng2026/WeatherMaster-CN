@@ -1,10 +1,10 @@
 package com.pranshulgg.weather_master_app.widgets.hourly
 
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import com.pranshulgg.weather_master_app.widgets.BaseWidgetReceiver
 import com.pranshulgg.weather_master_app.widgets.pill.WidgetPill
 
 
-class WidgetHourlyReceiver : GlanceAppWidgetReceiver() {
+class WidgetHourlyReceiver : BaseWidgetReceiver() {
     override val glanceAppWidget = WidgetHourly()
 
 }

@@ -237,3 +237,64 @@ WeatherManager.invoke()
 ### 6. 版本
 
 `app/build.gradle.kts`：`versionName = 3.11.0-cn6`、`versionCode = 73`。
+## 十三、3.11.0-cn7 增量修改（2026-12-07）
+
+本轮修三个用户报告的故障：城市搜索只认英文、通知从不送达、桌面小组件不刷新。
+
+### 1. 城市搜索支持中文
+
+`OpenMeteoSearchApi.search()` 的 `append_to_response="count=10&language=en&format=json"` 把语言硬编码成英文。Open-Meteo 的地理编码索引按语言分区——实测同一个「太原」：`language=zh` 返回 3 条结果（太原 / 山西省 / 中国），`language=en` 返回空对象。这就是中文搜不到任何东西的直接原因。
+
+| 文件 | 改动 |
+|---|---|
+| `core/network/sources/search/openmeteo/OpenMeteoSearchApi.kt` | 拆成 `name` / `count` / `language` / `format` 独立参数 |
+| `core/network/sources/search/openmeteo/OpenMeteoSearchRepository.kt` | 含中日韩字符的查询用 `language=zh`，纯拉丁查询用 `en`；中文查询查空时回退英文索引（拼音仍可用） |
+| `core/network/sources/search/china/ChinaSearchRepository.kt` | **新增**：走小米 `location/city/search?name=&locale=zh_cn`，这是 MIUI 自带天气用的城市库，中文查询最准，返回中文名 + 区县 + 省份 + 坐标 |
+| `core/network/sources/search/china/json/ChinaCitySearchJson.kt` | **新增**：上面的响应模型 |
+| `core/network/sources/weather/china/ChinaApi.kt` | 新增 `searchCity()`；`getLocationKey` / `getForecast` 的 `locale` 默认值 `en` → `zh_cn` |
+| `core/model/sources/SearchSource.kt` | 新增 `CHINA("中国天气")`，会出现在搜索源选择面板里 |
+| `data/provider/SearchRepositoryProvider.kt`、`core/di/search/SearchRepositoryModule.kt` | 注册新源 |
+| `data/local/mapper/locations/LocationsMapper.kt` | `List<ChinaCitySearchJson>.toDomain()`，过滤掉海外同名（如「太原省, 越南」），省份从 affiliation 拆出 |
+| `feature/search/SearchScreenViewModel.kt` | 中文输入优先走中国城市库，查不到再回落到用户选的源 |
+
+### 2. 城市名 / 国家名变回中文
+
+`NominatimApi.reverseGeocode()` 的 `accept-language` 同样硬编码 `"en"`，于是定位漂移超过 1 km 后，后台反查会把离线索引给出的中文名覆盖成 `Taiyuan`，国家名写成 `China`——首页标题就成了「小店区, China」。
+
+| 文件 | 改动 |
+|---|---|
+| `core/network/sources/address/nominatim/NominatimApi.kt` | `accept-language` → `zh-CN,zh;q=0.9,en;q=0.5` |
+| `data/repository/WeatherContextRepository.kt` | 国内坐标已有离线中文名时，不再让在线反查覆盖；新增 `localizeChinaLocationNames()`：逐个修复历史数据，纯 ASCII 的城市名用小米反查换成中文，纯 ASCII 的国家名改为「中国」 |
+| `data/local/dao/weather/WeatherContextDao.kt` | 新增 `updateLocationNameAndCountry()` |
+| `core/managers/LocationManager.kt` | 启动时后台跑一次上面的修复 |
+
+### 3. 通知从来没有送达过
+
+两个原因叠加：
+
+1. `ScheduledNotification.onReceive()` 里直接 `CoroutineScope(Dispatchers.IO).launch { ... }` 就去拉天气，却**没有用 `goAsync()` 持有异步结果**。`onReceive` 一返回，系统就认为这个广播处理完了，进程随时可被回收，协程大概率跑不完，通知根本没机会发出。
+2. `AlarmManager` 的闹钟**不跨重启**，且项目里声明了 `RECEIVE_BOOT_COMPLETED` 却没有任何接收器——重启一次就彻底没有了。
+
+| 文件 | 改动 |
+|---|---|
+| `feature/notifications/scheduled/ScheduledNotification.kt` | 改用 `goAsync()` + `finally { finish() }`；重排前检查开关仍开着；标题改为中文「今天：/ 明天：」，并对 `daily` 长度不足做保护 |
+| `feature/notifications/scheduled/NotificationScheduler.kt` | 精确闹钟被拒时回退到不精确闹钟（原先直接跳设置页，在非 Activity context 上会崩）；新增 `rescheduleAll()`，按用户已开启的项重新排程，并把手动选定的时间推进到下一个未来时刻（否则排的是过去时间，会立刻响一次） |
+| `data/worker/BootReceiver.kt` | **新增**：`BOOT_COMPLETED` / `MY_PACKAGE_REPLACED` / `QUICKBOOT_POWERON` 时恢复通知闹钟与小组件 Worker |
+| `app/src/main/AndroidManifest.xml` | 注册 `BootReceiver`；`ScheduledNotification` 补 `android:exported="false"` |
+| `MainActivity.kt` | 每次启动幂等地重排一次通知闹钟与小组件 Worker |
+
+### 4. 桌面小组件不刷新
+
+上游所有 widget 的 `appwidget-provider` 都**没有 `updatePeriodMillis`**，刷新完全依赖 `WeatherWorker`——而这个 Worker 只在用户手动打开「后台更新」时才会被排程（`AppPrefs` 里默认 `false`）。用户手机上 `dumpsys jobscheduler` 里确实没有这个周期任务，所以小组件放着永远不会变。
+
+| 文件 | 改动 |
+|---|---|
+| `data/worker/widgets/WidgetUpdateWorker.kt` | **新增**：只负责拉默认城市天气并写回 widget，**不发任何通知**、不依赖「后台更新」开关 |
+| `data/worker/widgets/WidgetUpdateScheduler.kt` | **新增**：15 分钟周期任务（WorkManager 允许的最小间隔），随小组件存在与否自动启停；另有 `refreshNow()` 一次性刷新 |
+| `widgets/BaseWidgetReceiver.kt` | **新增**：统一在 `onEnabled` / `onUpdate` 时排程并立即刷新，`onDisabled` 时在最后一个小组件移除后取消 |
+| `widgets/*/…Receiver.kt`（11 个） | 父类由 `GlanceAppWidgetReceiver` 改为 `BaseWidgetReceiver` |
+| `res/xml*/**/*_info.xml`（12 个） | 补 `android:updatePeriodMillis="1800000"`，作为系统级兜底（30 分钟） |
+
+### 5. 版本
+
+`app/build.gradle.kts`：`versionName = 3.11.0-cn7`、`versionCode = 74`。数据库版本不变（61）。

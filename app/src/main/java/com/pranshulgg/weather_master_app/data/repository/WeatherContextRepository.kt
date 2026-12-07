@@ -12,6 +12,7 @@ import com.pranshulgg.weather_master_app.core.model.domain.weather.WeatherCurren
 import com.pranshulgg.weather_master_app.core.model.sources.Source
 import com.pranshulgg.weather_master_app.core.model.weather.openmeteo.OpenMeteoModel
 import com.pranshulgg.weather_master_app.core.network.sources.address.nominatim.json.NominatimRepository
+import com.pranshulgg.weather_master_app.core.network.sources.weather.china.ChinaApi
 import com.pranshulgg.weather_master_app.data.local.dao.airquality.AirQualityDao
 import com.pranshulgg.weather_master_app.data.local.dao.alerts.AlertsDao
 import com.pranshulgg.weather_master_app.data.local.dao.weather.WeatherContextDao
@@ -51,7 +52,8 @@ class WeatherContextRepository @Inject constructor(
     private val alertsDao: AlertsDao,
     private val sourceManager: SourceManager,
     private val chinaOfflineGeocoder: ChinaOfflineGeocoder,
-    private val chinaOfflinePlaceIndex: ChinaOfflinePlaceIndex
+    private val chinaOfflinePlaceIndex: ChinaOfflinePlaceIndex,
+    private val chinaApi: ChinaApi
 ) {
     private val LOCATION_UPDATE_THRESHOLD_METERS = 1000f // 1000m
 
@@ -247,6 +249,11 @@ class WeatherContextRepository @Inject constructor(
 
             val city = address.city ?: return@launch
 
+            // Inside China the bundled offline index already produced a Chinese
+            // name. The online reverse lookup used to overwrite it with the
+            // English one ("Taiyuan"), so keep the local name in that case.
+            if (!offlineName.isNullOrEmpty()) return@launch
+
             dao.updateDeviceLocation(
                 newLat,
                 newLon,
@@ -263,8 +270,66 @@ class WeatherContextRepository @Inject constructor(
         return true
     }
 
-    suspend fun saveDeviceLocation() {
+    /**
+     * One-shot repair for locations that were saved while the app asked the
+     * global geocoders in English: every China location whose stored name has no
+     * CJK character is looked up again against the Chinese endpoint and renamed.
+     */
+    suspend fun localizeChinaLocationNames() {
+        val locations = runCatching { dao.getLocationsOnce() }.getOrDefault(emptyList())
 
+        locations.forEach { entity ->
+            val isChina = entity.countryCode.equals("CN", ignoreCase = true) ||
+                    entity.source == Source.CHINA
+
+            if (!isChina) return@forEach
+            if (entity.customName != null) return@forEach
+            if (entity.name.isBlank()) return@forEach
+
+            // Plain ASCII means it was produced by the English geocoders:
+            // "Taiyuan" for the name, "China" for the country.
+            val needsNameFix = entity.name.none { it.code > 127 }
+            val needsCountryFix = entity.country.isNotBlank() &&
+                    entity.country.none { it.code > 127 } &&
+                    !entity.country.equals("CN", ignoreCase = true)
+
+            if (!needsNameFix && !needsCountryFix) return@forEach
+
+            val geo = runCatching {
+                chinaApi.getLocationKey(entity.lat, entity.lon)
+                    .body()
+                    ?.firstOrNull()
+            }.getOrNull()
+
+            val localizedName = if (needsNameFix) {
+                geo?.name?.takeIf { it.isNotBlank() }
+            } else {
+                null
+            }
+
+            val newName = localizedName ?: entity.name
+            val newCountry = if (needsCountryFix) "中国" else entity.country
+
+            // Keep the prefecture so the header can read "太原, 小店区" instead of
+            // a bare district name. city/geo answers "太原, 山西, 中国".
+            val newState = entity.state?.takeIf { it.isNotBlank() }
+                ?: geo?.affiliation
+                    ?.split(",")
+                    ?.firstOrNull()
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() && it != "中国" }
+
+            if (newName == entity.name && newCountry == entity.country &&
+                newState == entity.state
+            ) return@forEach
+
+            runCatching {
+                dao.updateLocationLocalization(entity.id, newName, newCountry, newState)
+            }
+        }
+    }
+
+    suspend fun saveDeviceLocation() {
         val location = suspendCancellableCoroutine { cont ->
             getDeviceLocation.getDeviceLocation(
                 context,

@@ -1,4 +1,5 @@
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:updatePeriodMillis="1800000"
     android:minWidth="400dp"
     android:minHeight="200dp"
     android:minResizeWidth="100dp"

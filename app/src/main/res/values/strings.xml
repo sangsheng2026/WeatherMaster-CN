@@ -120,7 +120,7 @@
     <string name="temp_max">Max: %1$s</string>
     <string name="temp_min">Min: %1$s</string>
 
-    <string name="search_results_provided">Search results provided by %1$s</string>
+    <string name="search_results_provided">China city index first, then %1$s</string>
     <string name="action_confirm">Confirm</string>
 
     <string name="weather">Weather</string>

@@ -12,6 +12,7 @@ import com.pranshulgg.weather_master_app.core.network.github.GithubApi
 import com.pranshulgg.weather_master_app.core.network.github.GithubRepository
 import com.pranshulgg.weather_master_app.core.network.sources.address.nominatim.NominatimApi
 import com.pranshulgg.weather_master_app.core.network.sources.address.nominatim.json.NominatimRepository
+import com.pranshulgg.weather_master_app.core.network.sources.weather.china.ChinaApi
 import com.pranshulgg.weather_master_app.data.local.WeatherMasterDatabase
 import com.pranshulgg.weather_master_app.data.local.dao.airquality.AirQualityDao
 import com.pranshulgg.weather_master_app.data.local.dao.alerts.AlertsDao
@@ -65,7 +66,8 @@ object AppModule {
         alertsDao: AlertsDao,
         sourceManager: SourceManager,
         chinaOfflineGeocoder: ChinaOfflineGeocoder,
-        chinaOfflinePlaceIndex: ChinaOfflinePlaceIndex
+        chinaOfflinePlaceIndex: ChinaOfflinePlaceIndex,
+        chinaApi: ChinaApi
     ): WeatherContextRepository = WeatherContextRepository(
         dao,
         airQualityDao,
@@ -74,7 +76,8 @@ object AppModule {
         alertsDao,
         sourceManager,
         chinaOfflineGeocoder,
-        chinaOfflinePlaceIndex
+        chinaOfflinePlaceIndex,
+        chinaApi
     )
 
 

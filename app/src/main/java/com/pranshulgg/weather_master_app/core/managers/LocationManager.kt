@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -46,6 +47,11 @@ class LocationManager @Inject constructor(
                     isLoading = locationStore.data.value.isActiveLocationLoading
                 )
             }.launchIn(scope)
+
+        // Repair names that were saved in English by the old global geocoders.
+        scope.launch {
+            runCatching { weatherContextRepository.localizeChinaLocationNames() }
+        }
     }
 
     private fun writeLocations(locations: List<Location>, isLoading: Boolean) {

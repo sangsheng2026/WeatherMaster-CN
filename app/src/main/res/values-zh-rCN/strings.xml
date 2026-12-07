@@ -99,7 +99,7 @@
     <string name="setting_feels_like_as_main_secondary">大号温度改用体感温度，气温显示在旁边</string>
     <string name="temp_max">最高：%1$s</string>
     <string name="temp_min">最低：%1$s</string>
-    <string name="search_results_provided">搜索结果由 %1$s 提供</string>
+    <string name="search_results_provided">优先使用中国城市库，未命中时由 %1$s 提供</string>
     <string name="action_confirm">确认</string>
     <string name="weather">天气</string>
     <string name="setting_custom_color">使用自定义颜色</string>

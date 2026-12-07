@@ -63,7 +63,21 @@
 
         <receiver
             android:name=".feature.notifications.scheduled.ScheduledNotification"
+            android:exported="false"
             android:enabled="true" />
+
+        <!-- Restores the forecast alarms and the widget refresh worker after a
+             reboot or an app update; neither survives on its own. -->
+        <receiver
+            android:name=".data.worker.BootReceiver"
+            android:exported="false"
+            android:enabled="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
 
         <!--WIDGETS-->
         <receiver

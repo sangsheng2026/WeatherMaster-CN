@@ -23,6 +23,8 @@ import com.pranshulgg.weather_master_app.core.ui.theme.isThemeDark
 import com.pranshulgg.weather_master_app.data.provider.devicelocation.GetDeviceLocation
 import com.pranshulgg.weather_master_app.data.store.InitializationStoreState
 import com.pranshulgg.weather_master_app.data.worker.WeatherWorker
+import com.pranshulgg.weather_master_app.data.worker.widgets.WidgetUpdateScheduler
+import com.pranshulgg.weather_master_app.feature.notifications.scheduled.NotificationScheduler
 import com.pranshulgg.weather_master_app.feature.shared.WeatherViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import java.util.concurrent.TimeUnit
@@ -68,6 +70,15 @@ class MainActivity : AppCompatActivity() {
 
         setContent {
             WeatherMasterApp()
+        }
+
+        // Alarms and periodic work can be dropped by the system (reboot, update,
+        // OEM cleanup). Re-arming them on every launch is cheap and idempotent
+        // because both use FLAG_UPDATE_CURRENT / unique work names.
+        runCatching {
+            NotificationScheduler.rescheduleAll(this)
+            WidgetUpdateScheduler.ensureScheduled(this)
+            WidgetUpdateScheduler.refreshNow(this)
         }
 
     }

@@ -1,5 +1,6 @@
 package com.pranshulgg.weather_master_app.core.network.sources.weather.china
 
+import com.pranshulgg.weather_master_app.core.network.sources.search.china.json.ChinaCitySearchJson
 import com.pranshulgg.weather_master_app.core.network.sources.weather.china.json.ChinaForecastJson
 import com.pranshulgg.weather_master_app.core.network.sources.weather.china.json.ChinaLocationJson
 import okhttp3.OkHttpClient
@@ -17,8 +18,19 @@ interface ChinaApi {
     suspend fun getLocationKey(
         @Query("latitude") latitude: Double,
         @Query("longitude") longitude: Double,
-        @Query("locale") locale: String = "en"
+        @Query("locale") locale: String = "zh_cn"
     ): Response<List<ChinaLocationJson>>
+
+    /**
+     * City search used by the stock MIUI weather app. Unlike the global
+     * geocoders this one understands Chinese input and answers with Chinese
+     * names, so it is the preferred source inside China.
+     */
+    @GET("location/city/search")
+    suspend fun searchCity(
+        @Query("name") name: String,
+        @Query("locale") locale: String = "zh_cn"
+    ): Response<List<ChinaCitySearchJson>>
 
     @GET("weather/all")
     suspend fun getForecast(
@@ -27,7 +39,7 @@ interface ChinaApi {
         @Query("appKey") appKey: String,
         @Query("locationKey") locationKey: String,
         @Query("sign") sign: String,
-        @Query("locale") locale: String = "en",
+        @Query("locale") locale: String = "zh_cn",
         @Query("isGlobal") isGlobal: Boolean = false
     ): Response<ChinaForecastJson>
 
